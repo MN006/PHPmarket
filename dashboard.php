@@ -72,7 +72,7 @@ $categories = ['All games', 'Action', 'Adventure', 'RPG', 'Strategy', 'Simulatio
                             stroke-linecap="round" />
                     </svg>
                 </a>
-                <a href="signin.php" aria-label="Log out"
+                <a href="logout.php" aria-label="Log out"
                     class="hidden h-10 items-center gap-2 rounded-xl px-3 text-sm text-slate-400 transition hover:bg-white/[0.06] hover:text-white sm:flex">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-5 w-5">
                         <path d="M10 17l5-5-5-5m5 5H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" stroke="currentColor"
