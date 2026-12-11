@@ -4,6 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "tailwindcss -i ./css/style.css -o ./css/output.css && cp ./css/output.css ./css/output2.css",
+    "watch": "tailwindcss -i ./css/style.css -o ./css/output.css --watch",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

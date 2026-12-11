@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+.cover::before,
+.cover::after {
+    position: absolute;
+    content: "";
+    pointer-events: none;
+}
+
+.cover::before {
+    inset: 0;
+    background: radial-gradient(ellipse at 72% 22%, rgba(255,255,255,.22), transparent 31%);
+    mix-blend-mode: screen;
+}
+
+.cover::after {
+    width: 48%;
+    height: 130%;
+    right: 9%;
+    top: 8%;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 48% 48% 12% 12%;
+    transform: rotate(27deg);
+    box-shadow: 0 0 50px rgba(255,255,255,.08), inset 0 0 45px rgba(255,255,255,.07);
+}
+
+.cover-ember { background: linear-gradient(135deg, #57251e 0%, #bf5936 46%, #f2a45b 100%); }
+.cover-orbit { background: linear-gradient(135deg, #132447 0%, #315e9c 50%, #96c7d2 100%); }
+.cover-vale { background: linear-gradient(135deg, #214b3a 0%, #5d9a69 53%, #c5c675 100%); }
+.cover-rift { background: linear-gradient(135deg, #28204e 0%, #6556a6 50%, #cb7198 100%); }
+.cover-neon { background: linear-gradient(135deg, #18284d 0%, #225e8b 48%, #e250a1 100%); }
+.cover-hollow { background: linear-gradient(135deg, #333047 0%, #67536f 52%, #c08b69 100%); }
+.featured-orb { background: radial-gradient(circle at 34% 34%, #dbb3ff 0%, #8f65e8 22%, #493881 52%, transparent 72%); opacity: .8; filter: blur(1px); }
