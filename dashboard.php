@@ -11,6 +11,8 @@ if (empty($_SESSION['loggedin']) || empty($_SESSION['id'])) {
 require_once __DIR__ . '/connect.php';
 
 $selectedCategory = trim($_GET['category'] ?? '');
+$searchTerm = trim($_GET['q'] ?? '');
+$searchPattern = '%' . $searchTerm . '%';
 
 $categoryResult = mysqli_query(
     $conn,
@@ -27,19 +29,16 @@ $sql = "SELECT id, title, slug, tagline, genre_label, price, currency,
                discount_percent, badge_tag, tone, cover_image_url
         FROM games
         WHERE is_published = 1
-          AND deleted_at IS NULL";
-
-if ($selectedCategory !== '') {
-    $sql .= " AND EXISTS (
-                  SELECT 1
-                  FROM game_categories AS gc
-                  JOIN categories AS c ON c.id = gc.category_id
-                  WHERE gc.game_id = games.id
-                    AND c.slug = ?
-              )";
-}
-
-$sql .= " ORDER BY is_featured DESC, title";
+          AND deleted_at IS NULL
+          AND (? = '' OR EXISTS (
+              SELECT 1
+              FROM game_categories AS gc
+              JOIN categories AS c ON c.id = gc.category_id
+              WHERE gc.game_id = games.id
+                AND c.slug = ?
+          ))
+          AND (? = '' OR title LIKE ? OR genre_label LIKE ? OR tagline LIKE ?)
+        ORDER BY is_featured DESC, title";
 
 $stmt = mysqli_prepare($conn, $sql);
 
@@ -47,9 +46,16 @@ if (!$stmt) {
     die('Could not prepare game query.');
 }
 
-if ($selectedCategory !== '') {
-    mysqli_stmt_bind_param($stmt, 's', $selectedCategory);
-}
+mysqli_stmt_bind_param(
+    $stmt,
+    'ssssss',
+    $selectedCategory,
+    $selectedCategory,
+    $searchTerm,
+    $searchPattern,
+    $searchPattern,
+    $searchPattern
+);
 
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
@@ -132,7 +138,11 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                         world<span class="text-violet-400">.</span></h1>
                     <p class="mt-2 text-sm text-slate-400">Handpicked adventures, ready when you are.</p>
                 </div>
-                <form role="search" action="#discover" class="w-full lg:max-w-md">
+                <form role="search" method="GET"="dashboard.php" class="w-full lg:max-w-md">
+                    <?php if ($selectedCategory !== ''): ?>
+                    <input type="hidden" name="category"
+                        value="<?= htmlspecialchars($selectedCategory, ENT_QUOTES, 'UTF-8') ?>">
+                    <?php endif; ?>
                     <label for="game-search" class="sr-only">Search games</label>
                     <div
                         class="flex h-12 items-center gap-3 rounded-xl border border-white/[0.09] bg-[#11141b] px-4 transition focus-within:border-violet-400/60 focus-within:ring-2 focus-within:ring-violet-500/15">
@@ -140,11 +150,10 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                             <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
                             <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
                         </svg>
-                        <input id="game-search" type="search" placeholder="Search games…"
+                        <input id="game-search" name="q" type="search"
+                            value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>"
+                            placeholder="Search games…"
                             class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500">
-                        <kbd
-                            class="hidden rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-500 sm:inline">⌘
-                            K</kbd>
                     </div>
                 </form>
             </div>
