@@ -5,9 +5,12 @@
         $email = $_POST["email"];
         $pass = $_POST["pass"];
         $confirm_pass = $_POST["confirm_pass"];
-        $role = $_POST["role"];
+        // Public registration can create customer or seller accounts, never admins.
+        $role = $_POST["role"] ?? '';
 
-        if($pass == $confirm_pass){
+        if (!in_array($role, ['customer', 'seller'], true)) {
+            $msg = "Invalid account type";
+        } elseif($pass == $confirm_pass){
             $hash = password_hash($pass, PASSWORD_DEFAULT);
             $stmt = mysqli_prepare($conn, "INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)");
             mysqli_stmt_bind_param($stmt, "sss", $email, $hash, $role);

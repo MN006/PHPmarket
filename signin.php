@@ -21,6 +21,7 @@
                     $_SESSION['role'] = $user['role'];
                     
                     header("Location: dashboard.php");
+                    exit;
                 }
                 else{
                     $msg = "Wrong Password";

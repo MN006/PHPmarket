@@ -1,15 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
+<?php
+session_start();
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link rel="stylesheet" href="css/output.css">
-</head>
+if (!empty($_SESSION['loggedin']) && !empty($_SESSION['id'])) {
+    header('Location: dashboard.php');
+    exit;
+}
 
-<body>
-    <h1>Home page</h1>
-</body>
-
-</html>
+header('Location: signin.php');
+exit;

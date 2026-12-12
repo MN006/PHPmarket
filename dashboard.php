@@ -8,15 +8,53 @@ if (empty($_SESSION['loggedin']) || empty($_SESSION['id'])) {
 ?>
 <?php
 
-$games = [
-    ['title' => 'Ashenfall', 'genre' => 'Action RPG', 'price' => '$39.99', 'tag' => 'NEW', 'tone' => 'ember', 'monogram' => 'A', 'world' => 'THE LAST FLAME'],
-    ['title' => 'ECHOES OF ORBIT', 'genre' => 'Sci-fi · Adventure', 'price' => '$24.50', 'tag' => '−25%', 'tone' => 'orbit', 'monogram' => 'E', 'world' => 'A SIGNAL IN THE DARK'],
-    ['title' => 'Verdant Vale', 'genre' => 'Cozy · Simulation', 'price' => '$18.99', 'tag' => '', 'tone' => 'vale', 'monogram' => 'V', 'world' => 'A LITTLE PLACE TO GROW'],
-    ['title' => 'Riftbound', 'genre' => 'Strategy · Tactics', 'price' => '$29.99', 'tag' => '', 'tone' => 'rift', 'monogram' => 'R', 'world' => 'COMMAND THE UNKNOWN'],
-    ['title' => 'Neon Drift', 'genre' => 'Racing · Sports', 'price' => '$14.99', 'tag' => '−40%', 'tone' => 'neon', 'monogram' => 'N', 'world' => 'OWN THE NIGHT'],
-    ['title' => 'The Hollow Crown', 'genre' => 'Indie · Adventure', 'price' => '$21.00', 'tag' => 'POPULAR', 'tone' => 'hollow', 'monogram' => 'H', 'world' => 'A KINGDOM REMEMBERS'],
-];
-$categories = ['All games', 'Action', 'Adventure', 'RPG', 'Strategy', 'Simulation', 'Sports', 'Indie'];
+require_once __DIR__ . '/connect.php';
+
+$selectedCategory = trim($_GET['category'] ?? '');
+
+$categoryResult = mysqli_query(
+    $conn,
+    "SELECT id, name, slug FROM categories ORDER BY sort_order, name"
+);
+
+if (!$categoryResult) {
+    die('Could not load categories.');
+}
+
+$categories = mysqli_fetch_all($categoryResult, MYSQLI_ASSOC);
+
+$sql = "SELECT id, title, slug, tagline, genre_label, price, currency,
+               discount_percent, badge_tag, tone, cover_image_url
+        FROM games
+        WHERE is_published = 1
+          AND deleted_at IS NULL";
+
+if ($selectedCategory !== '') {
+    $sql .= " AND EXISTS (
+                  SELECT 1
+                  FROM game_categories AS gc
+                  JOIN categories AS c ON c.id = gc.category_id
+                  WHERE gc.game_id = games.id
+                    AND c.slug = ?
+              )";
+}
+
+$sql .= " ORDER BY is_featured DESC, title";
+
+$stmt = mysqli_prepare($conn, $sql);
+
+if (!$stmt) {
+    die('Could not prepare game query.');
+}
+
+if ($selectedCategory !== '') {
+    mysqli_stmt_bind_param($stmt, 's', $selectedCategory);
+}
+
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+$games = mysqli_fetch_all($result, MYSQLI_ASSOC);
+
 ?>
 <!doctype html>
 <html lang="en">
@@ -142,11 +180,19 @@ $categories = ['All games', 'Action', 'Adventure', 'RPG', 'Strategy', 'Simulatio
                     class="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Categories</h2>
                 <nav aria-label="Game categories"
                     class="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-                    <?php foreach ($categories as $index => $category): ?>
-                    <a href="#games" <?= $index === 0 ? 'aria-current="page"' : '' ?>
-                        class="shrink-0 rounded-lg px-3 py-2.5 text-sm transition <?= $index === 0 ? 'bg-violet-500/15 font-medium text-violet-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white' ?>">
-                        <?php if ($index === 0): ?><span aria-hidden="true"
-                            class="mr-2 text-violet-400">✦</span><?php endif; ?><?= htmlspecialchars($category, ENT_QUOTES, 'UTF-8') ?>
+                    <?php $allGamesActive = $selectedCategory === ''; ?>
+                    <a href="dashboard.php" <?= $allGamesActive ? 'aria-current="page"' : '' ?>
+                        class="shrink-0 rounded-lg px-3 py-2.5 text-sm transition <?= $allGamesActive ? 'bg-violet-500/15 font-medium text-violet-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white' ?>">
+                        <?php if ($allGamesActive): ?><span aria-hidden="true"
+                            class="mr-2 text-violet-400">✦</span><?php endif; ?>All games
+                    </a>
+                    <?php foreach ($categories as $category): ?>
+                    <?php $isCategoryActive = $selectedCategory === $category['slug']; ?>
+                    <a href="dashboard.php?category=<?= rawurlencode($category['slug']) ?>"
+                        <?= $isCategoryActive ? 'aria-current="page"' : '' ?>
+                        class="shrink-0 rounded-lg px-3 py-2.5 text-sm transition <?= $isCategoryActive ? 'bg-violet-500/15 font-medium text-violet-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white' ?>">
+                        <?php if ($isCategoryActive): ?><span aria-hidden="true"
+                            class="mr-2 text-violet-400">✦</span><?php endif; ?><?= htmlspecialchars($category['name'], ENT_QUOTES, 'UTF-8') ?>
                     </a>
                     <?php endforeach; ?>
                 </nav>
@@ -174,15 +220,15 @@ $categories = ['All games', 'Action', 'Adventure', 'RPG', 'Strategy', 'Simulatio
                             role="img"
                             aria-label="<?= htmlspecialchars($game['title'], ENT_QUOTES, 'UTF-8') ?> cover artwork, a stylized original color illustration">
                             <span aria-hidden="true"
-                                class="cover-mark absolute right-7 top-1/2 -translate-y-1/2 text-[100px] font-black leading-none text-white/[0.14] sm:text-[116px]"><?= htmlspecialchars($game['monogram'], ENT_QUOTES, 'UTF-8') ?></span>
+                                class="cover-mark absolute right-7 top-1/2 -translate-y-1/2 text-[100px] font-black leading-none text-white/[0.14] sm:text-[116px]"><?= htmlspecialchars(strtoupper(substr($game['title'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                             <div aria-hidden="true"
                                 class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent">
                             </div>
-                            <?php if ($game['tag'] !== ''): ?><span
-                                class="absolute left-3 top-3 rounded-md border border-white/10 bg-black/35 px-2 py-1 text-[9px] font-bold tracking-[0.12em] text-white backdrop-blur-sm"><?= htmlspecialchars($game['tag'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
+                            <?php if ($game['badge_tag'] !== ''): ?><span
+                                class="absolute left-3 top-3 rounded-md border border-white/10 bg-black/35 px-2 py-1 text-[9px] font-bold tracking-[0.12em] text-white backdrop-blur-sm"><?= htmlspecialchars($game['badge_tag'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
                             <div class="relative z-10">
                                 <p class="mb-1 text-[9px] font-semibold tracking-[0.22em] text-white/65">
-                                    <?= htmlspecialchars($game['world'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    <?= htmlspecialchars($game['tagline'], ENT_QUOTES, 'UTF-8') ?></p>
                                 <h3 class="text-xl font-bold tracking-tight text-white">
                                     <?= htmlspecialchars($game['title'], ENT_QUOTES, 'UTF-8') ?></h3>
                             </div>
@@ -190,9 +236,11 @@ $categories = ['All games', 'Action', 'Adventure', 'RPG', 'Strategy', 'Simulatio
                         <div class="flex items-center justify-between gap-3 p-4">
                             <div class="min-w-0">
                                 <p class="truncate text-xs text-slate-500">
-                                    <?= htmlspecialchars($game['genre'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    <?= htmlspecialchars($game['genre_label'], ENT_QUOTES, 'UTF-8') ?></p>
                                 <p class="mt-1 text-sm font-semibold text-slate-100">
-                                    <?= htmlspecialchars($game['price'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    <?= htmlspecialchars($game['currency'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= number_format((float) $game['price'], 2) ?>
+                                </p>
                             </div>
                             <a href="#game"
                                 aria-label="View <?= htmlspecialchars($game['title'], ENT_QUOTES, 'UTF-8') ?> (sample link)"
