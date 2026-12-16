@@ -10,6 +10,14 @@ if (empty($_SESSION['loggedin']) || empty($_SESSION['id'])) {
 
 require_once __DIR__ . '/connect.php';
 
+$userId = (int) $_SESSION['id'];
+$cartCountStmt = mysqli_prepare($conn, 'SELECT COALESCE(SUM(quantity), 0) AS item_count FROM cart_items WHERE user_id = ?');
+mysqli_stmt_bind_param($cartCountStmt, 'i', $userId);
+mysqli_stmt_execute($cartCountStmt);
+$cartCountResult = mysqli_stmt_get_result($cartCountStmt);
+$cartCount = (int) (mysqli_fetch_assoc($cartCountResult)['item_count'] ?? 0);
+mysqli_stmt_close($cartCountStmt);
+
 $selectedCategory = trim($_GET['category'] ?? '');
 $searchTerm = trim($_GET['q'] ?? '');
 $searchPattern = '%' . $searchTerm . '%';
@@ -26,7 +34,7 @@ if (!$categoryResult) {
 $categories = mysqli_fetch_all($categoryResult, MYSQLI_ASSOC);
 
 $sql = "SELECT id, title, slug, tagline, genre_label, price, currency,
-               discount_percent, badge_tag, tone, cover_image_url
+               tone, cover_image_url
         FROM games
         WHERE is_published = 1
           AND deleted_at IS NULL
@@ -93,11 +101,17 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
 
             <div class="hidden items-center gap-8 md:flex">
                 <a href="#discover" aria-current="page" class="text-sm font-medium text-white">Home</a>
-                <a href="#orders" class="text-sm text-slate-400 transition hover:text-white">Orders</a>
+                <a href="orders.php" class="text-sm text-slate-400 transition hover:text-white">Orders</a>
+                <?php if (($_SESSION['role'] ?? '') === 'seller'): ?>
+                <a href="seller-dashboard.php" class="text-sm text-slate-400 transition hover:text-white">Seller dashboard</a>
+                <?php endif; ?>
+                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                <a href="admin.php" class="text-sm text-slate-400 transition hover:text-white">Admin dashboard</a>
+                <?php endif; ?>
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="#cart" aria-label="Shopping cart, 2 items"
+                <a href="cart.php" aria-label="Shopping cart, <?= $cartCount ?> items"
                     class="relative grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition hover:bg-white/[0.06] hover:text-white">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-5 w-5">
                         <path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L21 8H6" stroke="currentColor"
@@ -106,9 +120,9 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                         <circle cx="17.5" cy="19" r="1.2" fill="currentColor" />
                     </svg>
                     <span
-                        class="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-violet-500 px-1 text-[9px] font-bold text-white">2</span>
+                        class="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-violet-500 px-1 text-[9px] font-bold text-white"><?= $cartCount ?></span>
                 </a>
-                <a href="#profile" aria-label="Your profile"
+                <a href="profile.php" aria-label="Your profile"
                     class="grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition hover:bg-white/[0.06] hover:text-white">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="h-5 w-5">
                         <circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7" />
@@ -233,8 +247,6 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                             <div aria-hidden="true"
                                 class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent">
                             </div>
-                            <?php if ($game['badge_tag'] !== ''): ?><span
-                                class="absolute left-3 top-3 rounded-md border border-white/10 bg-black/35 px-2 py-1 text-[9px] font-bold tracking-[0.12em] text-white backdrop-blur-sm"><?= htmlspecialchars($game['badge_tag'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
                             <div class="relative z-10">
                                 <p class="mb-1 text-[9px] font-semibold tracking-[0.22em] text-white/65">
                                     <?= htmlspecialchars($game['tagline'], ENT_QUOTES, 'UTF-8') ?></p>
@@ -251,8 +263,8 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                                     <?= number_format((float) $game['price'], 2) ?>
                                 </p>
                             </div>
-                            <a href="#game"
-                                aria-label="View <?= htmlspecialchars($game['title'], ENT_QUOTES, 'UTF-8') ?> (sample link)"
+                            <a href="game-details.php?slug=<?= rawurlencode($game['slug']) ?>"
+                                aria-label="View <?= htmlspecialchars($game['title'], ENT_QUOTES, 'UTF-8') ?>"
                                 class="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-400/40 hover:bg-violet-500/10 hover:text-white">View
                                 game</a>
                         </div>
@@ -355,7 +367,7 @@ $games = mysqli_fetch_all($result, MYSQLI_ASSOC);
                     <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-200">Support</h3>
                     <ul class="mt-4 space-y-2.5 text-sm">
                         <li><a href="#support" class="transition hover:text-white">Help Center & FAQ</a></li>
-                        <li><a href="#orders" class="transition hover:text-white">Order Tracking</a></li>
+                        <li><a href="orders.php" class="transition hover:text-white">Order Tracking</a></li>
                         <li><a href="#refunds" class="transition hover:text-white">Refund Policy</a></li>
                         <li><a href="#redeem" class="transition hover:text-white">Redeem Game Code</a></li>
                         <li><a href="#requirements" class="transition hover:text-white">System Requirements</a></li>
